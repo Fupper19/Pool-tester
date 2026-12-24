@@ -1,3 +1,242 @@
-<!doctype html><html lang="da"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Pool Tester</title><style>
-:root{color-scheme:light dark;--bg:#edf7fa;--fg:#12394b;--card:white}body.dark{--bg:#092b40;--fg:#e4f6ff;--card:#15465d}body{background:var(--bg);color:var(--fg);font:17px system-ui;margin:0;padding:24px 16px 40px}main{max-width:680px;margin:auto}section{background:var(--card);border-radius:18px;padding:18px;margin:16px 0}h1{font-size:32px;margin:0}h2{font-size:21px}label{display:block;margin:12px 0 4px}input,select,button{box-sizing:border-box;width:100%;font:inherit;padding:12px;border:1px solid #8aa8b6;border-radius:9px}input,select{background:var(--bg);color:var(--fg)}button{background:#087e9d;color:white;border:0;margin-top:12px}output{display:block;font-size:24px;font-weight:bold;margin:14px 0}small{display:block;line-height:1.5}</style><main><h1>🌊 Pool Tester</h1><p>Din offline poolassistent · 1.0</p><button id="theme">Skift lyst / mørkt tema</button><section><h2>Min pool / spa</h2><label for="shape">Form</label><select id="shape"><option value="rect">Firkantet</option><option value="round">Rund</option><option value="oval">Oval (ellipse)</option></select><label id="al" for="a">Længde (m)</label><input id="a" inputmode="decimal" value="8"><div id="bw"><label for="b">Bredde (m)</label><input id="b" inputmode="decimal" value="4"></div><label for="d">Gennemsnitlig vanddybde (m)</label><input id="d" inputmode="decimal" value="1,5"><output id="volume"></output><small>Oval beregnes som en ellipse. Uregelmæssige pools kan afvige.</small></section><section><h2>Vandtest</h2><small>Indtast målte værdier fra dit testudstyr. Appen måler ikke selv vandet.</small><div id="tests"></div><button id="save">Gem måling</button><p id="msg" role="status"></p></section><section><h2>Dosering efter produktets etiket</h2><small>Indtast kun en dosering, som etiketten anbefaler til din aktuelle måling. Beregningen skalerer doseringen efter poolens volumen.</small><label for="dose">Produktets anbefalede mængde</label><input id="dose" inputmode="decimal"><label for="unit">Enhed</label><select id="unit"><option>g</option><option>kg</option><option>ml</option></select><label for="ref">Til vandmængde (m³)</label><input id="ref" inputmode="decimal" value="10"><output id="result"></output><small>Overskrid aldrig etikettens maksimale dosis. Bland aldrig kemikalier. Følg produktets anvisninger om ventetid, cirkulation og ny måling før badning.</small></section><section><h2>Målehistorik</h2><div id="history"></div><button id="clear">Slet historik</button></section><small>HDUUS i samarbejde med ChatGPT · Ingen internetforbindelse nødvendig.</small></main><script>
-const $=id=>document.getElementById(id), num=id=>{let s=$(id).value.trim().replace(',','.');return s&&/^\d+(\.\d+)?$/.test(s)?Number(s):NaN}, fmt=n=>n.toLocaleString('da-DK',{maximumFractionDigits:3});const fields=[['ph','pH'],['cl','Frit klor (mg/l)'],['alk','Alkalinitet (mg/l)'],['cya','Cyanursyre (mg/l)'],['salt','Salt (g/l)']];for(const [id,name] of fields){let l=document.createElement('label');l.htmlFor=id;l.textContent=name;let i=document.createElement('input');i.id=id;i.inputMode='decimal';$('tests').append(l,i)}let v=0;function calc(){let a=num('a'),b=num('b'),d=num('d'),s=$('shape').value;$('bw').hidden=s==='round';$('al').textContent=s==='round'?'Diameter (m)':'Længde (m)';v=a*d*(s==='round'?Math.PI*a/4:s==='oval'?Math.PI*b/4:b);if(!(a>0&&d>0&&(s==='round'||b>0)&&Number.isFinite(v)))v=0;$('volume').textContent=v?fmt(v)+' m³':'Indtast gyldige mål';let q=num('dose'),r=num('ref');$('result').textContent=v&&q>0&&r>0&&Number.isFinite(q*v/r)?fmt(q*v/r)+' '+$('unit').value:'Indtast etiketdosering';}document.addEventListener('input',calc);document.addEventListener('change',calc);let hist=[];try{hist=JSON.parse(localStorage.getItem('history')||'[]')}catch(e){}function show(){ $('history').replaceChildren();for(const h of hist){let p=document.createElement('p');p.textContent=h; $('history').append(p)}if(!hist.length)$('history').textContent='Ingen målinger endnu.'} $('save').onclick=()=>{let vals=[];for(const [id,name] of fields){if(!$(id).value.trim())continue;let n=num(id);if(!Number.isFinite(n)||(id==='ph'&&n>14)){ $('msg').textContent='Kontrollér '+name;return}vals.push(name+': '+fmt(n))}if(!vals.length||!v){$('msg').textContent='Indtast vandmængde og mindst én måling.';return}hist.unshift(new Date().toLocaleString('da-DK')+' · '+fmt(v)+' m³ · '+vals.join(' · '));try{localStorage.setItem('history',JSON.stringify(hist));$('msg').textContent='Måling gemt.'}catch(e){$('msg').textContent='Kun gemt i denne session.'}show()};$('clear').onclick=()=>{hist=[];localStorage.removeItem('history');show()};$('theme').onclick=()=>document.body.classList.toggle('dark');calc();show();</script></html>
+<!doctype html>
+<html lang="da"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Pool Tester</title>
+<style>
+*{box-sizing:border-box}
+:root{--bg:#edf5f6;--ink:#0c3347;--sub:#476778;--card:#fff;--line:#d5e5ea;--accent:#006e72;--field:#f4f9fa;--ok:#08764a;--warn:#946000;--bad:#ba3540;color-scheme:light}
+body.dark{--bg:#071d2b;--ink:#e7f6fb;--sub:#a2c3d2;--card:#102f40;--line:#2b4d60;--accent:#62e1ce;--field:#092534;--ok:#69e4ab;--warn:#ffcd62;--bad:#ff9292;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif}
+main,header div,nav div{max-width:740px;margin:auto}
+header{background:#062f46;color:#fff;padding:16px 18px}
+header div,.flex,nav div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header b{font-size:21px;letter-spacing:-.7px}header b span{color:#5ce2d2}
+button,input,select{font:inherit;min-height:46px;color:inherit;border:1px solid var(--line);border-radius:12px;background:var(--field);padding:10px;width:100%;min-width:0}
+button{cursor:pointer;background:var(--card);font-weight:650;font-size:15px}
+button:active{opacity:.72}button.primary{color:white;background:#007579;border:none}
+header button,.hero button{background:#ffffff16;border:1px solid #ffffff50;width:auto;min-height:38px;font-size:14px;color:#fff}
+main{padding:18px 14px 108px}
+.hero{background:linear-gradient(115deg,#065376,#008a9c);position:relative;overflow:hidden;padding:18px 20px 34px;border-radius:22px;color:white}
+.hero svg{position:absolute;width:100%;height:44%;bottom:0;left:0;pointer-events:none}
+.hero strong{font-size:34px;display:block;letter-spacing:-1px;line-height:1.3}
+.hero small{color:#e1fcff}
+section{padding:17px;border-radius:20px;margin-top:14px;background:var(--card);box-shadow:0 3px 14px #062f4608}
+h1,h2,p{margin:0 0 10px}h1{font-size:26px;letter-spacing:-.7px}h2{font-size:19px}
+small,.hint{display:block;color:var(--sub);font-size:14px}
+label{display:block;font-size:14px;font-weight:600;margin:12px 0}
+input,select{margin-top:5px;font-weight:500;font-size:16px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.test{display:grid;grid-template-columns:minmax(0,1fr) 98px;gap:10px;align-items:center;border-top:1px solid var(--line);padding:11px 0}
+.test label,.test input{margin:0}.test label{font-size:16px}.test small{font-weight:400;font-size:13px}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+#summary{padding:10px 0;font-weight:650}#msg,#notice{margin:10px 0 0;color:var(--accent)}
+nav{position:fixed;bottom:0;background:var(--card);left:0;right:0;border-top:1px solid var(--line);padding:5px 4px 8px;z-index:2}
+nav div{gap:1px}nav button{font-size:12px;border:0;padding:5px 1px;color:var(--sub)}
+nav button[aria-current=true]{color:var(--accent);background:var(--field)}
+nav svg{width:24px;height:24px;display:block;margin:0 auto 3px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
+details{margin-top:16px}summary{cursor:pointer;color:var(--accent);font-weight:650}
+#result{display:block;font-size:26px;color:var(--accent);font-weight:700;margin:14px 0}
+#history article{border-bottom:1px solid var(--line);padding:12px 0}article p{margin:6px 0;font-size:14px}
+#chart{width:100%;display:block;margin:12px 0}
+#clear{margin-top:16px}footer{margin-top:20px;text-align:center;font-size:12px;color:var(--sub)}
+@media(min-width:620px){main{padding:24px 24px 110px}section{padding:24px}.test{grid-template-columns:1fr 150px}}
+</style></head>
+<body>
+<header><div><b>Pool<span>Tester</span></b><button id="theme">☾ Mørkt</button></div></header>
+<main>
+<div id="water">
+<div class="hero">
+<div class="flex"><b>Min pool</b><button id="edit">Ret mål</button></div>
+<strong id="volume"></strong><small id="dimensions"></small>
+<svg viewBox="0 0 400 70" preserveAspectRatio="none" aria-hidden="true"><path fill="#66e4d4" opacity=".27" d="M0 49 Q75 65 175 33 T400 22 V70 H0Z"/><path fill="#a2fbf4" opacity=".3" d="M0 25 Q110 84 247 43 T400 37 V70 H0Z"/><path fill="none" stroke="#adf9ff" opacity=".58" d="M0 40 Q60 66 199 36 T400 18"/></svg>
+</div>
+<section><h2>Vandtest</h2><p class="hint">Indtast dine egne målinger. Tomme felter tæller ikke med.</p>
+<div id="tests"></div><div id="summary" role="status"></div>
+<button class="primary" id="save">Gem måling</button><p id="msg" role="status"></p>
+<details><summary>Farver og målområder</summary>
+<p>🟢 I området · 🟡 Tæt på en grænse · 🔴 Uden for området</p>
+<small>Farverne sammenligner kun med dine valgte mål. De kan ikke afgøre, om vandet er sikkert at bade i. Tilpas intervallerne til dit anlæg og dine produkter.</small>
+<button id="limitsLink">Tilpas målområder</button></details></section>
+</div>
+<div id="dosing" hidden><h1>Dosering</h1><section><h2 id="doseTitle"></h2>
+<p class="hint">Brug den mængde, der står på produktets etiket for din aktuelle måling. Kontrollér først poolens mål.</p>
+<button id="editDose">Kontrollér poolmål</button>
+<label>Produktnavn (valgfrit)<input id="product" placeholder="Skriv navn"></label>
+<div class="grid"><label>Etiketmængde<input id="dose" inputmode="decimal"></label><label>Enhed<select id="unit"><option>g</option><option>kg</option><option>ml</option><option>l</option></select></label></div>
+<label>Vandmængde på etiketten (m³)<input id="ref" inputmode="decimal" placeholder="Fx 10"></label>
+<output id="result"></output><small id="formula"></small></section>
+<section><h2>Sikker brug</h2>Følg etiketten. Overskrid aldrig den maksimale dosis, og bland aldrig kemikalier. Følg anvisningerne om cirkulation, ventetid og ny måling før badning.</section></div>
+<div id="log" hidden><h1>Historik</h1>
+<section><h2>Udvikling</h2><select id="metric" aria-label="Vælg måling"></select>
+<canvas id="chart" role="img"></canvas><small id="chartNote"></small></section>
+<section><h2>Gemte målinger</h2><div id="history"></div><button id="clear" class="bad">Slet historik</button>
+<div id="confirm" hidden><p>Vil du slette alle målinger permanent?</p><div class="flex"><button id="no">Annuller</button><button id="yes" class="bad">Ja, slet alle</button></div></div></section></div>
+<div id="pool" hidden><h1>Min pool</h1>
+<section><h2>Vandmængde</h2><label>Form<select id="shape"><option value="rect">Rektangulær</option><option value="round">Rund</option><option value="oval">Oval</option></select></label>
+<div class="grid"><label><span id="al">Længde (m)</span><input id="a" inputmode="decimal"></label><label id="bw">Bredde (m)<input id="b" inputmode="decimal"></label></div>
+<label>Gennemsnitlig vanddybde (m)<input id="d" inputmode="decimal"></label>
+<h2 id="litres"></h2><small>Oval beregnes som en ellipse. Trapper og uregelmæssige former kan ændre den faktiske vandmængde.</small>
+<button id="done" class="primary">Brug målene</button></section>
+<section><h2>Daglig påmindelse</h2><small>Android kan forsinke beskeden ved strømbesparelse.</small>
+<label>Klokkeslæt<input id="time" type="time" value="09:00"></label><div class="flex"><button id="enable" class="primary">Aktivér</button><button id="disable">Slå fra</button></div>
+<p id="notice" role="status"></p></section>
+<section id="limits"><h2>Målområder</h2><small>Vejledende startværdier for en privat klorpool. Brug din leverandørs værdier. Ved stabilisator eller stabiliseret klor skal klormålet tilpasses. Angiv selv saltmålet for dit anlæg. Lad begge felter stå tomme for at slå vurderingen fra.</small>
+<div id="ranges"></div><button id="apply" class="primary">Gem målområder</button><p id="rangeMsg" role="status"></p></section></div>
+<footer>Pool Tester 1.1 · HDUUS · Gemmes på enheden</footer>
+</main>
+<nav><div>
+<button data-page="water"><svg viewBox="0 0 24 24"><path d="M12 2 Q4 12 5 16 A7 7 0 0 0 19 16 Q20 12 12 2Z M9 15 Q9 18 12 19"/></svg>Vandtest</button>
+<button data-page="dosing"><svg viewBox="0 0 24 24"><path d="M8 3H16 M10 3V10L4 20Q4 21 6 21H18Q20 21 20 20L14 10V3 M8 14H16"/></svg>Dosering</button>
+<button data-page="log"><svg viewBox="0 0 24 24"><path d="M3 3V21H21 M6 16L11 10L15 13L21 5"/></svg>Historik</button>
+<button data-page="pool"><svg viewBox="0 0 24 24"><path d="M2 14Q5 11 8 14T14 14T20 14 M2 20Q5 17 8 20T14 20T20 20 M6 12V4Q6 1 9 3 M16 12V4Q16 1 19 3 M6 7H16 M6 10H16"/></svg>Min pool</button>
+</div></nav>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+function read(key,fallback){try{let x=localStorage.getItem(key);return x===null?fallback:JSON.parse(x)}catch(e){return fallback}}
+function write(key,x){try{localStorage.setItem(key,JSON.stringify(x));return true}catch(e){return false}}
+function num(id){let s=$(id).value.trim().replace(',','.');return /^\d+(\.\d+)?$/.test(s)&&Number.isFinite(+s)?+s:NaN}
+function fmt(n){return n.toLocaleString('da-DK',{maximumFractionDigits:5})}
+const fields=[['ph','pH',''],['cl','Frit klor','mg/l'],['alk','Alkalinitet','mg/l'],['cya','Stabilisator (CYA)','mg/l'],['salt','Salt','g/l']];
+let limits=read('limits',{ph:[7.2,7.6],cl:[1,3],alk:[80,120],cya:[30,50],salt:null});
+let hist=read('records',[]),volume=0,page='water',back='water';
+const ids=['shape','a','b','d'];
+for(let [id,name,unit] of fields){
+ let title=name+(unit?' · '+unit:'');
+ $('tests').insertAdjacentHTML('beforeend','<div class="test"><label for="'+id+'">'+title+'<small id="s'+id+'"></small></label><input id="'+id+'" inputmode="decimal" placeholder="—"></div>');
+ $('metric').add(new Option(title,id));
+ $('ranges').insertAdjacentHTML('beforeend','<b>'+title+'</b><div class="grid"><label>Minimum<input id="lo'+id+'" inputmode="decimal"></label><label>Maksimum<input id="hi'+id+'" inputmode="decimal"></label></div>');
+ if(limits[id]){ $('lo'+id).value=fmt(limits[id][0]);$('hi'+id).value=fmt(limits[id][1])}
+}
+function valid(id,n){return Number.isFinite(n)&&n>=0&&(id!=='ph'||n<=14)}
+$('apply').onclick=()=>{
+ let next={};
+ for(let [id,name] of fields){
+  if(!$('lo'+id).value.trim()&&!$('hi'+id).value.trim()){next[id]=null;continue}
+  let l=num('lo'+id),h=num('hi'+id);
+  if(!valid(id,l)||!valid(id,h)||l>=h){$('rangeMsg').textContent='Kontrollér grænserne for '+name;return}
+  next[id]=[l,h];
+ }
+ limits=next;$('rangeMsg').textContent=write('limits',limits)?'Målområder gemt.':'Kun gemt i denne session.';calc();
+};
+function assess(){
+ let counts=[0,0,0],invalid=false;
+ for(let [id] of fields){
+  const n=num(id),r=limits[id],el=$('s'+id),target=r?fmt(r[0])+'–'+fmt(r[1]):'Intet mål';
+  el.className='';el.textContent=target;
+  if(!$(id).value.trim())continue;
+  if(!valid(id,n)){invalid=true;el.textContent='Ugyldig værdi';el.className='bad';continue}
+  if(!r)continue;
+  let zone=n<r[0]||n>r[1]?2:Math.min(n-r[0],r[1]-n)<=(r[1]-r[0])*.1?1:0;
+  counts[zone]++;el.className=['ok','warn','bad'][zone];
+  el.textContent=['● I mål','● Nær grænse',n<r[0]?'▼ Lav':'▲ Høj'][zone]+' · '+target;
+ }
+ $('summary').textContent=invalid?'Kontrollér indtastningen':counts[2]?counts[2]+' uden for målområdet':counts[1]?counts[1]+' tæt på en grænse':counts[0]?counts[0]+' i målområdet':'';
+ $('summary').className=invalid||counts[2]?'bad':counts[1]?'warn':'ok';
+}
+function calc(){
+ let a=num('a'),b=num('b'),d=num('d'),s=$('shape').value;
+ $('bw').hidden=s==='round';$('al').textContent=s==='round'?'Diameter (m)':'Længde (m)';
+ let v=a*d*(s==='round'?Math.PI*a/4:s==='oval'?Math.PI*b/4:b);
+ volume=v>0&&Number.isFinite(v*1000)?v:0;
+ $('volume').textContent=volume?fmt(+volume.toFixed(3))+' m³':'Angiv poolmål';
+ $('dimensions').textContent=volume?(s==='round'?'Ø '+fmt(a):fmt(a)+' × '+fmt(b))+' × '+fmt(d)+' m':'Brug gennemsnitlig vanddybde';
+ $('litres').textContent=volume?fmt(Math.round(volume*1000))+' liter':'Udfyld alle mål med positive tal';
+ $('doseTitle').textContent=volume?'Din pool · '+$('volume').textContent:'Angiv poolens mål først';
+ let q=num('dose'),r=num('ref'),result=q*volume/r;
+ let ok=volume&&q>0&&r>0&&result>0&&Number.isFinite(result);
+ $('result').textContent=ok?(result<.00001?'< 0,00001':fmt(result))+' '+$('unit').value:'Indtast mål og etiketdosering';
+ $('formula').textContent=ok?fmt(q)+' '+$('unit').value+' × '+$('volume').textContent+' / '+fmt(r)+' m³':'';
+ assess();
+}
+function go(next){
+ page=next;
+ for(let b of document.querySelectorAll('nav button')){
+  const active=b.dataset.page===page;$(b.dataset.page).hidden=!active;b.setAttribute('aria-current',String(active));
+ }
+ window.scrollTo(0,0);
+ if(page==='log')historyView();
+ if(page==='pool')showReminder(false);
+}
+for(let b of document.querySelectorAll('nav button'))b.onclick=()=>{back='water';go(b.dataset.page)};
+$('edit').onclick=$('editDose').onclick=()=>{back=page;go('pool')};
+$('limitsLink').onclick=()=>{back='water';go('pool');$('limits').scrollIntoView()};
+$('done').onclick=()=>{
+ calc();if(!volume)return;
+ let config={};for(let id of ids)config[id]=$(id).value;
+ if(!write('pool',config))$('msg').textContent='Kun gemt i denne session.';
+ go(back);
+};
+$('save').onclick=()=>{
+ calc();let values={};
+ for(let [id,name] of fields){
+  if(!$(id).value.trim())continue;
+  let n=num(id);if(!valid(id,n)){$('msg').textContent='Kontrollér '+name;return}
+  values[id]=n;
+ }
+ if(!volume||!Object.keys(values).length){$('msg').textContent='Angiv poolmål og mindst én måling.';return}
+ hist.unshift({time:Date.now(),volume,values});
+ $('msg').textContent=write('records',hist)?'Måling gemt kl. '+new Date().toLocaleTimeString('da-DK'):'Kun gemt i denne session.';
+};
+function historyView(){
+ let list=$('history');list.textContent=hist.length?'':'Ingen målinger endnu.';
+ $('clear').hidden=!hist.length;$('confirm').hidden=true;
+ for(let h of hist){
+  let item=document.createElement('article'),label=document.createElement('b'),desc=document.createElement('p');
+  label.textContent=new Date(h.time).toLocaleString('da-DK')+' · '+fmt(+h.volume.toFixed(3))+' m³';
+  desc.textContent=fields.filter(([id])=>id in h.values).map(([id,name,u])=>name+' '+fmt(h.values[id])+' '+u).join(' · ');
+  item.appendChild(label);item.appendChild(desc);list.appendChild(item);
+ }
+ draw();
+}
+function draw(){
+ if(page!=='log')return;
+ let id=$('metric').value,points=hist.filter(h=>id in h.values).slice(0,30).reverse(),canvas=$('chart');
+ canvas.hidden=!points.length;
+ $('chartNote').textContent=points.length?'Seneste '+points.length+' målinger i rækkefølge. Nyeste til højre.':'Ingen målinger for denne værdi.';
+ if(!points.length)return;
+ let w=canvas.clientWidth,h=195,scale=window.devicePixelRatio||1;
+ canvas.width=w*scale;canvas.height=h*scale;canvas.style.height=h+'px';
+ const c=canvas.getContext('2d');c.scale(scale,scale);
+ const style=getComputedStyle(document.body),accent=style.getPropertyValue('--accent').trim(),sub=style.getPropertyValue('--sub').trim();
+ let data=points.map(h=>h.values[id]),range=limits[id],all=data.concat(range||[]);
+ let min=Math.min(...all),max=Math.max(...all),pad=(max-min||1)*.18;
+ min=Math.max(0,min-pad);max+=pad;
+ const x=i=>50+(w-85)*(points.length===1?.5:i/(points.length-1)),y=v=>156-136*(v-min)/(max-min);
+ if(range){c.fillStyle=accent;c.globalAlpha=.12;c.fillRect(48,y(range[1]),w-72,y(range[0])-y(range[1]));c.globalAlpha=1;$('chartNote').textContent+=' Skyggen viser dit nuværende målområde.'}
+ c.font='12px sans-serif';c.fillStyle=sub;c.strokeStyle=style.getPropertyValue('--line').trim();
+ for(let i=0;i<5;i++){
+  let n=min+(max-min)*i/4;c.fillText(fmt(+n.toPrecision(3)),0,y(n)+4);
+  c.beginPath();c.moveTo(48,y(n));c.lineTo(w-24,y(n));c.stroke();
+ }
+ c.strokeStyle=accent;c.lineWidth=2.5;c.beginPath();data.forEach((v,i)=>c.lineTo(x(i),y(v)));c.stroke();
+ data.forEach((v,i)=>{c.fillStyle=accent;c.beginPath();c.arc(x(i),y(v),3.7,0,Math.PI*2);c.fill()});
+ c.fillStyle=sub;c.textAlign='center';
+ for(let i of new Set([0,points.length-1]))c.fillText(new Date(points[i].time).toLocaleDateString('da-DK',{day:'2-digit',month:'2-digit'}),x(i),181);
+ canvas.setAttribute('aria-label',$('metric').selectedOptions[0].text+' '+data.map(fmt).join(', '));
+}
+$('metric').onchange=draw;window.onresize=draw;
+$('clear').onclick=()=>{$('confirm').hidden=false;$('clear').hidden=true;$('confirm').scrollIntoView()};
+$('no').onclick=historyView;
+$('yes').onclick=()=>{if(write('records',[])){hist=[];historyView()}else $('history').textContent='Kunne ikke slette historik.'};
+function showReminder(changed){
+ if(!window.Pool){$('notice').textContent='Påmindelser kræver Android-appen.';return}
+ let t=Pool.time(),allowed=Pool.enabled();
+ if(t>=0)$('time').value=('0'+Math.floor(t/60)).slice(-2)+':'+('0'+t%60).slice(-2);
+ $('notice').textContent=!allowed&&((changed&&window.settingAlarm)||t>=0)?'Tillad notifikationer i Androids appindstillinger.':t<0?'Påmindelse slået fra.':'Dagligt omkring kl. '+$('time').value;
+}
+$('enable').onclick=()=>{
+ if(!window.Pool)return;
+ let t=$('time').value;if(!t){$('notice').textContent='Vælg et tidspunkt.';return}
+ window.settingAlarm=true;Pool.setTime(+t.slice(0,2)*60+Number(t.slice(3,5)));
+};
+$('disable').onclick=()=>{window.settingAlarm=false;if(window.Pool)Pool.setTime(-1)};
+function theme(dark){document.body.classList.toggle('dark',dark);$('theme').textContent=dark?'☀ Lyst':'☾ Mørkt';draw()}
+$('theme').onclick=()=>{let dark=!document.body.classList.contains('dark');theme(dark);write('dark',dark)};
+document.addEventListener('input',()=>{$('msg').textContent='';calc()});
+$('shape').onchange=calc;$('unit').onchange=calc;
+const config=read('pool',{});for(let id of ids)if(config[id])$(id).value=config[id];
+theme(read('dark',matchMedia('(prefers-color-scheme: dark)').matches));calc();go('water');
+</script></body></html>
