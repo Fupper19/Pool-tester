@@ -74,17 +74,17 @@ details{margin-top:16px}summary{cursor:pointer;color:var(--accent);font-weight:6
 <section><h2>Gemte målinger</h2><div id="history"></div><button id="clear" class="bad">Slet historik</button>
 <div id="confirm" hidden><p>Vil du slette alle målinger permanent?</p><div class="flex"><button id="no">Annuller</button><button id="yes" class="bad">Ja, slet alle</button></div></div></section></div>
 <div id="pool" hidden><h1>Min pool</h1>
-<section><h2>Vandmængde</h2><label>Form<select id="shape"><option value="rect">Rektangulær</option><option value="round">Rund</option><option value="oval">Oval</option></select></label>
-<div class="grid"><label><span id="al">Længde (m)</span><input id="a" inputmode="decimal"></label><label id="bw">Bredde (m)<input id="b" inputmode="decimal"></label></div>
-<label>Gennemsnitlig vanddybde (m)<input id="d" inputmode="decimal"></label>
-<h2 id="litres"></h2><small>Oval beregnes som en ellipse. Trapper og uregelmæssige former kan ændre den faktiske vandmængde.</small>
+<section><h2>Vandmængde</h2><label>Form<select id="shape"><option value="direct">Kendt volumen (m³)</option><option value="rect">Rektangulær</option><option value="round">Rund</option><option value="oval">Oval</option></select></label>
+<label id="directWrap">Poolens volumen (m³)<input id="directVolume" inputmode="decimal" placeholder="Fx 25,5"></label><div class="grid" id="shapeDimensions"><label><span id="al">Længde (m)</span><input id="a" inputmode="decimal"></label><label id="bw">Bredde (m)<input id="b" inputmode="decimal"></label></div>
+<label id="depthWrap">Gennemsnitlig vanddybde (m)<input id="d" inputmode="decimal"></label>
+<h2 id="volumeDetail"></h2><small>Oval beregnes som en ellipse. Trapper og uregelmæssige former kan ændre den faktiske vandmængde.</small>
 <button id="done" class="primary">Brug målene</button></section>
 <section><h2>Daglig påmindelse</h2><small>Android kan forsinke beskeden ved strømbesparelse.</small>
 <label>Klokkeslæt<input id="time" type="time" value="09:00"></label><div class="flex"><button id="enable" class="primary">Aktivér</button><button id="disable">Slå fra</button></div>
 <p id="notice" role="status"></p></section>
 <section id="limits"><h2>Målområder</h2><small>Vejledende startværdier for en privat klorpool. Brug din leverandørs værdier. Ved stabilisator eller stabiliseret klor skal klormålet tilpasses. Angiv selv saltmålet for dit anlæg. Lad begge felter stå tomme for at slå vurderingen fra.</small>
 <div id="ranges"></div><button id="apply" class="primary">Gem målområder</button><p id="rangeMsg" role="status"></p></section></div>
-<footer>Pool Tester 1.1 · HDUUS · Gemmes på enheden</footer>
+<footer>Pool Tester 1.1.1 Beta · HDUUS · Gemmes på enheden</footer>
 </main>
 <nav><div>
 <button data-page="water"><svg viewBox="0 0 24 24"><path d="M12 2 Q4 12 5 16 A7 7 0 0 0 19 16 Q20 12 12 2Z M9 15 Q9 18 12 19"/></svg>Vandtest</button>
@@ -102,7 +102,7 @@ function fmt(n){return n.toLocaleString('da-DK',{maximumFractionDigits:5})}
 const fields=[['ph','pH',''],['cl','Frit klor','mg/l'],['alk','Alkalinitet','mg/l'],['cya','Stabilisator (CYA)','mg/l'],['salt','Salt','g/l']];
 let limits=read('limits',{ph:[7.2,7.6],cl:[1,3],alk:[80,120],cya:[30,50],salt:null});
 let hist=read('records',[]),volume=0,page='water',back='water';
-const ids=['shape','a','b','d'];
+const ids=['shape','a','b','d','directVolume'];
 for(let [id,name,unit] of fields){
  let title=name+(unit?' · '+unit:'');
  $('tests').insertAdjacentHTML('beforeend','<div class="test"><label for="'+id+'">'+title+'<small id="s'+id+'"></small></label><input id="'+id+'" inputmode="decimal" placeholder="—"></div>');
@@ -138,12 +138,12 @@ function assess(){
 }
 function calc(){
  let a=num('a'),b=num('b'),d=num('d'),s=$('shape').value;
- $('bw').hidden=s==='round';$('al').textContent=s==='round'?'Diameter (m)':'Længde (m)';
- let v=a*d*(s==='round'?Math.PI*a/4:s==='oval'?Math.PI*b/4:b);
- volume=v>0&&Number.isFinite(v*1000)?v:0;
+ $('directWrap').hidden=s!=='direct';$('shapeDimensions').hidden=s==='direct';$('depthWrap').hidden=s==='direct';$('bw').hidden=s==='round';$('al').textContent=s==='round'?'Diameter (m)':'Længde (m)';
+ let v=s==='direct'?num('directVolume'):a*d*(s==='round'?Math.PI*a/4:s==='oval'?Math.PI*b/4:b);
+ volume=v>=0.001&&Number.isFinite(v*1000)?v:0;
  $('volume').textContent=volume?fmt(+volume.toFixed(3))+' m³':'Angiv poolmål';
- $('dimensions').textContent=volume?(s==='round'?'Ø '+fmt(a):fmt(a)+' × '+fmt(b))+' × '+fmt(d)+' m':'Brug gennemsnitlig vanddybde';
- $('litres').textContent=volume?fmt(Math.round(volume*1000))+' liter':'Udfyld alle mål med positive tal';
+ $('dimensions').textContent=volume?(s==='direct'?'Direkte indtastet volumen':(s==='round'?'Ø '+fmt(a):fmt(a)+' × '+fmt(b))+' × '+fmt(d)+' m'):'Indtast volumen eller poolmål';
+ $('volumeDetail').textContent=volume?$('volume').textContent:'Angiv gyldig volumen (mindst 0,001 m³)';
  $('doseTitle').textContent=volume?'Din pool · '+$('volume').textContent:'Angiv poolens mål først';
  let q=num('dose'),r=num('ref'),result=q*volume/r;
  let ok=volume&&q>0&&r>0&&result>0&&Number.isFinite(result);
