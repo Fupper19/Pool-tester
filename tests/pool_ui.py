@@ -14,11 +14,28 @@ with sync_playwright() as pw:
         p.click('[data-page="'+name+'"]')
         assert p.evaluate("document.body.scrollWidth <= innerWidth")
     p.click('#edit')
+    p.select_option('#shape','direct')
+    p.fill('#directVolume','25,5')
+    assert p.inner_text('#volumeDetail')=='25,5 m³'
+    assert not p.is_visible('#shapeDimensions')
+    p.click('#done')
+    assert p.inner_text('#volume')=='25,5 m³'
+    p.reload()
+    assert p.inner_text('#volume')=='25,5 m³'
+    tab('dosing')
+    p.fill('#dose','2')
+    p.fill('#ref','10')
+    assert p.inner_text('#result')=='5,1 g'
+    tab('pool')
+    p.fill('#directVolume','0')
+    assert 'gyldig' in p.inner_text('#volumeDetail')
+    p.select_option('#shape','rect')
     for key,value in [('a','4'),('b','3'),('d','1,5')]:p.fill('#'+key,value)
     for shape,expected in [('round','18,85'),('oval','14,137'),('rect','18')]:
         p.select_option('#shape',shape)
         assert p.text_content('#volume')==expected+' m³'
     p.click('#done')
+    tab('water')
     for val,zone in [('7,4','ok'),('7,2','warn'),('8','bad')]:
         p.fill('#ph',val)
         assert p.get_attribute('#sph','class')==zone
